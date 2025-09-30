@@ -1,0 +1,152 @@
+import pandas as pd
+import numpy as np
+
+# Níveis e exercícios associados (baseado no relatório)
+level_exercises = {
+    'Iniciante': ['Agachamento Livre', 'Supino com Halteres', 'Remada Curvada'],
+    'Intermediário': ['Supino Reto com Barra', 'Desenvolvimento Militar', 'Elevação Lateral'],
+    'Avançado': ['Agachamento com Barra', 'Levantamento Terra', 'Supino Reto com Barra']
+}
+
+# Cargas base e taxas de aumento para aproximar os percentuais do relatório
+base_loads = {'Iniciante': 30, 'Intermediário': 50, 'Avançado': 80}
+increase_rates = {'Iniciante': (0.533 * 30) / 5, 'Intermediário': (0.374 * 50) / 5, 'Avançado': (0.241 * 80) / 5}
+
+# Geração de datas (6 meses)
+dates = pd.date_range(start='2025-01-01', periods=6, freq='M')
+
+# Função para arredondar ao múltiplo mais próximo de 0.5 kg
+def round_to_nearest_half(value):
+    return round(value * 2) / 2
+
+# Geração de dados fictícios
+data = []
+for month in range(6):
+    for level, exs in level_exercises.items():
+        for ex in exs:
+            # Cálculo da carga com variação leve e arredondamento para 0.5 kg
+            load = base_loads[level] + month * increase_rates[level] + np.random.uniform(-1, 1)
+            load = round_to_nearest_half(load)  # Arredonda para o múltiplo mais próximo de 0.5 kg
+            reps = np.random.randint(8, 13)
+            data.append({
+                'StudentID': np.random.randint(1, 11),
+                'Level': level,
+                'Exercise': ex,
+                'Date': dates[month],
+                'Load': load,
+                'Reps': reps
+            })
+
+df = pd.DataFrame(data)
+
+# Função para adicionar novo registro de treino
+def add_workout(student_id, level, exercise, date, load, reps):
+    global df
+    load = round_to_nearest_half(load)  # Arredonda a carga para 0.5 kg
+    new_data = {
+        'StudentID': student_id,
+        'Level': level,
+        'Exercise': exercise,
+        'Date': pd.to_datetime(date),
+        'Load': load,
+        'Reps': reps
+    }
+    df = pd.concat([df, pd.DataFrame([new_data])], ignore_index=True)
+    print(f"Registro adicionado para aluno {student_id} em {date}.")
+
+# Função para análise de carga média por nível
+def analyze_average_load():
+    avg_load = df.groupby(['Date', 'Level'])['Load'].mean().unstack()
+    print('Carga Média por Nível ao Longo do Tempo:')
+    print(avg_load)
+    return avg_load
+
+# Função para calcular percentuais de progresso
+def calculate_progress():
+    avg_load = analyze_average_load()
+    initial = avg_load.iloc[0]
+    final = avg_load.iloc[-1]
+    percent = ((final - initial) / initial * 100).to_dict()
+    print('Percentuais de Progresso:', percent)
+    return percent
+
+# Função para gerar HTML do dashboard
+def generate_dashboard_html(avg_load):
+    labels = avg_load.index.strftime('%Y-%m').tolist()
+    data_iniciante = avg_load['Iniciante'].tolist()
+    data_inter = avg_load['Intermediário'].tolist()
+    data_avanc = avg_load['Avançado'].tolist()
+
+    html = '''
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+        <meta charset="UTF-8">
+        <title>Dashboard Interativo de Treinos</title>
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    </head>
+    <body>
+        <h1>Dashboard de Progresso dos Alunos</h1>
+        <p>Este dashboard mostra a evolução da carga média por nível de treino (valores arredondados para 0,5 kg).</p>
+        <canvas id="loadChart" width="800" height="400"></canvas>
+        <script>
+            const ctx = document.getElementById('loadChart').getContext('2d');
+            const chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ''' + str(labels) + ''',
+                    datasets: [{
+                        label: 'Iniciante',
+                        data: ''' + str(data_iniciante) + ''',
+                        borderColor: 'blue',
+                        fill: false
+                    }, {
+                        label: 'Intermediário',
+                        data: ''' + str(data_inter) + ''',
+                        borderColor: 'green',
+                        fill: false
+                    }, {
+                        label: 'Avançado',
+                        data: ''' + str(data_avanc) + ''',
+                        borderColor: 'red',
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Evolução da Carga Média por Nível de Treino'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: 'Carga Média (kg)'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Mês'
+                            }
+                        }
+                    }
+                }
+            });
+        </script>
+    </body>
+    </html>
+    '''
+    with open('dashboard.html', 'w') as f:
+        f.write(html)
+    print("Dashboard HTML gerado e salvo em 'dashboard.html'.")
+
+# Exemplo de uso do sistema
+add_workout(1, 'Iniciante', 'Agachamento Livre', '2025-07-31', 50.0, 10)  # Adicionando um novo registro
+avg_load = analyze_average_load()
+calculate_progress()
+generate_dashboard_html(avg_load)
